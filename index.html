@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Pico 2 LED Control</title>
+</head>
+<body>
+  <h1>Pico 2 LED Control via MQTT</h1>
+
+  <p>
+    <button onclick="sendCmd('blink')">Blink</button>
+    <button onclick="sendCmd('stop')">Stop</button>
+    <button onclick="sendCmd('on')">On</button>
+    <button onclick="sendCmd('off')">Off</button>
+  </p>
+
+  <p id="connection-status">Connecting to MQTT...</p>
+  <p id="pico-status"></p>
+
+  <!-- MQTT.js from a CDN -->
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <script>
+    // ---------- CONFIG ----------
+    const brokerUrl = 'wss://test.mosquitto.org:8081/mqtt';
+    const CMD_TOPIC = 'wellington/pico2/led/cmd';
+    const STATUS_TOPIC = 'wellington/pico2/led/status';  // make Pico publish here (optional)
+
+    const options = {
+      clientId: 'web-' + Math.random().toString(16).slice(2),
+      protocolVersion: 4,
+      clean: true
+      // test.mosquitto.org is anonymous: no username/password
+    };
+
+    const connStatusEl = document.getElementById('connection-status');
+    const picoStatusEl = document.getElementById('pico-status');
+
+    // ---------- CONNECT TO BROKER ----------
+    console.log('Connecting to', brokerUrl);
+    const client = mqtt.connect(brokerUrl, options);
+
+    client.on('connect', () => {
+      console.log('Connected to MQTT broker');
+      connStatusEl.textContent = 'Connected to MQTT broker (test.mosquitto.org)';
+
+      // Subscribe to Pico status updates (optional but nice)
+      client.subscribe(STATUS_TOPIC, err => {
+        if (err) {
+          console.error('Subscribe error:', err);
+        } else {
+          console.log('Subscribed to', STATUS_TOPIC);
+        }
+      });
+    });
+
+    client.on('reconnect', () => {
+      connStatusEl.textContent = 'Reconnecting to MQTT...';
+    });
+
+    client.on('error', err => {
+      console.error('MQTT error:', err);
+      connStatusEl.textContent = 'Error: ' + err.message;
+    });
+
+    client.on('message', (topic, message) => {
+      if (topic === STATUS_TOPIC) {
+        picoStatusEl.textContent = 'Pico status: ' + message.toString();
+      }
+    });
+
+    // ---------- SEND COMMAND ----------
+    function sendCmd(cmd) {
+      if (!client.connected) {
+        alert('Not connected to MQTT broker yet.');
+        return;
+      }
+      console.log('Publishing', cmd, 'to', CMD_TOPIC);
+      client.publish(CMD_TOPIC, cmd);
+    }
+  </script>
+</body>
+</html>
